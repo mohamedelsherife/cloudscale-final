@@ -1,0 +1,80 @@
+name: CI/CD
+
+on:
+  push:
+
+permissions:
+  contents: read
+
+env:
+  ACR_NAME: cloudscalemir2026
+  RESOURCE_GROUP: rg-cloudscale-mohamed-issa-ramadan
+  AKS_NAME: aks-cloudscale
+  IMAGE: cloudscalemir2026.azurecr.io/cloudscale-app
+
+jobs:
+  build-test:
+    name: Build and test
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Build image
+        run: docker build -t cloudscale-app:test ./app
+
+      - name: Test /health
+        run: |
+          docker run -d --name web -p 3000:3000 cloudscale-app:test
+          curl -f --retry 10 --retry-delay 1 --retry-all-errors \
+            http://localhost:3000/health
+
+  push:
+    name: Push to ACR
+    needs: build-test
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: azure/login@v2
+        with:
+          creds: ${{ secrets.AZURE_CREDENTIALS }}
+
+      - name: Build and push image
+        run: |
+          az acr login --name "$ACR_NAME"
+          docker build -t "$IMAGE:$GITHUB_SHA" -t "$IMAGE:v1.0.0" ./app
+          docker push "$IMAGE:$GITHUB_SHA"
+          docker push "$IMAGE:v1.0.0"
+
+  deploy:
+    name: Deploy to AKS
+    needs: push
+    runs-on: ubuntu-latest
+    environment: production
+
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: azure/login@v2
+        with:
+          creds: ${{ secrets.AZURE_CREDENTIALS }}
+
+      - name: Deploy
+        run: |
+          az aks get-credentials -g "$RESOURCE_GROUP" -n "$AKS_NAME"
+          kubectl apply -f k8s/deployment.yaml
+          kubectl apply -f k8s/service.yaml
+          kubectl set image deployment/cloudscale-app \
+            cloudscale-app="$IMAGE:$GITHUB_SHA"
+          kubectl rollout status deployment/cloudscale-app --timeout=300s
+
+      - name: Show pods and public IP
+        run: |
+          kubectl wait service/cloudscale-service --timeout=300s \
+            --for=jsonpath='{.status.loadBalancer.ingress[0].ip}'
+          kubectl get deployments
+          kubectl get pods
+          kubectl get services
