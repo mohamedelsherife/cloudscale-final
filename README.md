@@ -6,11 +6,11 @@ CloudScale runs a Node.js and Express application on Azure Kubernetes Service (A
 
 ## 1. Team
 
-| Name | Student ID | Responsibilities |
-| --- | --- | --- |
-| Mohamed Ramy Elsherife | 5882 | Application, Dockerfile, GitHub settings and architecture diagram |
-| Issa Rami Elsherife | 5883 | Terraform, Azure infrastructure and Kubernetes Service |
-| Ramadan Hussain Aluraibi | 4674 | Kubernetes Deployment, local testing, GitHub Actions and documentation |
+| Name | Student ID |
+| --- | --- |
+| Mohamed Ramy Elsherife | 5882 |
+| Issa Rami Elsherife | 5883 |
+| Ramadan Hussain Aluraibi | 4674 |
 
 ## 2. Architecture
 
